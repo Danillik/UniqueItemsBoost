@@ -47,6 +47,20 @@ final class SphereIndex {
             "uniqueitems.tmp", "uniqueitems.food_prev", "uniqueitems.sat_prev", "uniqueitems.mig",
             "uniqueitems.pid", "uniqueitems.proj_t", "uniqueitems.grow_s", "uniqueitems.autosmelt",
             "uniqueitems.ui_g");
+    private static final String[] SPHERES = {
+            "archer", "blast", "depth", "echo", "farmer", "feather", "fire", "luck",
+            "mobility", "satiety", "shooter", "stealth", "teleport", "wind", "worker" };
+    private static final List<String> ALL_TAGS = buildAllTags();
+
+    private static List<String> buildAllTags() {
+        List<String> l = new ArrayList<>();
+        l.add(ACTIVE);
+        for (String scope : new String[] {"m", "o", "w", "b", "c"}) {
+            for (String s : SPHERES) l.add(TAG_PREFIX + scope + "." + s);
+        }
+        return l;
+    }
+
     private static final EquipmentSlot[] ARMOR = {
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET };
 
@@ -109,9 +123,7 @@ final class SphereIndex {
         State st = STATES.computeIfAbsent(p.getUUID(), id -> new State());
         if (!st.initialized) {
             // теги сохраняются в данных игрока: после рестарта чистим устаревшие uim.*
-            for (String t : new ArrayList<>(p.getTags())) {
-                if (t.startsWith(TAG_PREFIX)) p.removeTag(t);
-            }
+            for (String t : ALL_TAGS) p.removeTag(t);
             st.initialized = true;
         }
 
@@ -129,9 +141,11 @@ final class SphereIndex {
             ItemStack s = inv.getItem(i);
             if (s.isEmpty()) continue;
             CustomData cd = s.get(DataComponents.CUSTOM_DATA);
-            if (cd == null || !cd.contains(ROOT_KEY)) continue;
+            if (cd == null) continue;
+            CompoundTag root = cd.copyTag();
+            if (root.get(ROOT_KEY) == null) continue;
             marked = true;
-            String sphere = sphereOf(cd);
+            String sphere = sphereOf(root);
             if (sphere != null) {
                 want.add(TAG_PREFIX + "c." + sphere);
                 if (i < 9) want.add(TAG_PREFIX + "b." + sphere);
@@ -163,8 +177,10 @@ final class SphereIndex {
     private static boolean addHand(Set<String> want, String scope, ItemStack s) {
         if (s.isEmpty()) return false;
         CustomData cd = s.get(DataComponents.CUSTOM_DATA);
-        if (cd == null || !cd.contains(ROOT_KEY)) return false;
-        String sphere = sphereOf(cd);
+        if (cd == null) return false;
+        CompoundTag root = cd.copyTag();
+        if (root.get(ROOT_KEY) == null) return false;
+        String sphere = sphereOf(root);
         if (sphere != null) {
             want.add(TAG_PREFIX + scope + "." + sphere);
             want.add(TAG_PREFIX + "w." + sphere);
@@ -175,11 +191,10 @@ final class SphereIndex {
     private static boolean hasMarker(ItemStack s) {
         if (s.isEmpty()) return false;
         CustomData cd = s.get(DataComponents.CUSTOM_DATA);
-        return cd != null && cd.contains(ROOT_KEY);
+        return cd != null && cd.copyTag().get(ROOT_KEY) != null;
     }
 
-    private static String sphereOf(CustomData cd) {
-        CompoundTag root = cd.copyTag();
+    private static String sphereOf(CompoundTag root) {
         return root.getCompound(ROOT_KEY).flatMap(c -> c.getString("sphere")).orElse(null);
     }
 
