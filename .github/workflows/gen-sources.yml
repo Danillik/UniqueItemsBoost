@@ -1,0 +1,24 @@
+name: gen-sources
+on: workflow_dispatch
+jobs:
+  gen:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Generate sources
+        run: |
+          chmod +x gradlew
+          ./gradlew genSources --no-daemon
+      - name: Collect sources
+        run: |
+          mkdir -p out
+          find ~/.gradle/caches/fabric-loom -name "*sources*.jar" -exec cp {} out/ \;
+          find ~/.gradle/caches/fabric-loom -name "fabric-api*.jar" -exec cp {} out/ \;
+      - uses: actions/upload-artifact@v4
+        with:
+          name: minecraft-sources
+          path: out/
