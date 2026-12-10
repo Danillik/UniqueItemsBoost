@@ -11,8 +11,8 @@ import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Орб опыта: помечаем пузырьки (орбы от ванильной бутылки) и даём сфере в руке
- * тратить опыт на починку инвентаря перед ванильной починкой.
+ * Орб опыта: помечаем пузырьки и подменяем опыт для починки (сфера в руке).
+ * Ванильная починка идёт после нашей: если наша часть уже всё починила, ей ничего не остаётся.
  */
 @Mixin(ExperienceOrb.class)
 public abstract class ExperienceOrbMixin {
@@ -21,7 +21,7 @@ public abstract class ExperienceOrbMixin {
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void uib$init(CallbackInfo ci) {
-        this.uib$raw = XpBoost.rawSpawn;
+        this.uib$raw = XpBoost.isFromBottle();
     }
 
     @Inject(method = "playerTouch", at = @At("HEAD"))
@@ -37,7 +37,7 @@ public abstract class ExperienceOrbMixin {
     }
 
     @ModifyVariable(method = "repairPlayerItems", at = @At("HEAD"), argsOnly = true)
-    private static int uib$mendInventory(int amount) {
-        return XpBoost.mendInventory(amount);
+    private static int uib$mendEquipped(int amount) {
+        return XpBoost.mendEquipped(amount);
     }
 }
