@@ -12,9 +12,5 @@
   ],
   "injectors": {
     "defaultRequire": 1
-  },
-  "client": [
-    "LivingEntityRendererMixin",
-    "LivingEntityRenderStateMixin"
-  ]
+  }
 }
