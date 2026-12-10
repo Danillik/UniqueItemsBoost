@@ -130,7 +130,9 @@ public final class XpBoost {
         }
         setTotalXp(p, p.totalExperience - (long) BOTTLE_COST * n);
         hand.shrink(n);
-        p.getInventory().placeItemBackInInventory(new ItemStack(Items.EXPERIENCE_BOTTLE, n));
+        ItemStack bottles = new ItemStack(Items.EXPERIENCE_BOTTLE, n);
+        p.getInventory().add(bottles);
+        if (!bottles.isEmpty()) p.drop(bottles, false);
     }
 
     // ---------------------------------------------------------------------
