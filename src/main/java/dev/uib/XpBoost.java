@@ -5,6 +5,7 @@ import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -132,7 +133,9 @@ public final class XpBoost {
         hand.shrink(n);
         ItemStack bottles = new ItemStack(Items.EXPERIENCE_BOTTLE, n);
         p.getInventory().add(bottles);
-        if (!bottles.isEmpty()) p.drop(bottles, false);
+        if (!bottles.isEmpty() && p.level() instanceof ServerLevel level) {
+            level.addFreshEntity(new ItemEntity(level, p.getX(), p.getY(), p.getZ(), bottles));
+        }
     }
 
     // ---------------------------------------------------------------------
