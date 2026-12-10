@@ -25,6 +25,7 @@ public final class XpBoost {
     static final String TAG_HOTBAR = "uim.b.experience";
     static final String OBJ_REQ = "uniqueitems.xp_req";
     static final String OBJ_MSG = "uniqueitems.xp_msg";
+    static final String OBJ_COST = "uniqueitems.xp_cost";
     static final int MSG_TICKS = 40;
     /** Шанс, что стол зачарований или наковальня не тратят опыт вовсе (сфера в руке). Заглушка, уточнить. */
     static final float FREE_SPEND_CHANCE = 0.2f;
@@ -118,7 +119,16 @@ public final class XpBoost {
         int r = Math.min(dmg, full ? points * 2 : 2);
         int cost = (r + 1) / 2;
         off.setDamageValue(dmg - r);
-        p.giveExperiencePoints(-cost); // отрицательное значение: списание очков (проверить в игре)
+        // Списание очков делает датапак (experience/spend): он читает uniqueitems.xp_cost на следующем тике
+        setCost(p, cost);
+    }
+
+    static void setCost(Player p, int cost) {
+        if (!(p.level() instanceof ServerLevel level)) return;
+        var sb = level.getServer().getScoreboard();
+        var obj = sb.getObjective(OBJ_COST);
+        if (obj == null) return;
+        sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly(p.getScoreboardName()), obj).set(cost);
     }
 
     static void showNoXp(Player p) {
