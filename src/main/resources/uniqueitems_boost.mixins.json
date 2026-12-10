@@ -7,9 +7,14 @@
     "LevelMixin",
     "PlayerXpMixin",
     "ExperienceOrbMixin",
-    "ThrownExperienceBottleMixin"
+    "ContainerSpendMixin",
+    "EnchantingMenuMixin"
   ],
   "injectors": {
     "defaultRequire": 1
-  }
+  },
+  "client": [
+    "LivingEntityRendererMixin",
+    "LivingEntityRenderStateMixin"
+  ]
 }
