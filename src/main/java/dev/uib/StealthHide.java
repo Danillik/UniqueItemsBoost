@@ -8,7 +8,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EquipmentSlot;
-import net.minecraft.world.entity.player.PlayerModelPart;
 import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
@@ -26,14 +25,11 @@ final class StealthHide {
     /** Уровень, с которого невидимость считается сферой (зелье даёт 0). */
     static final int MARK_AMPLIFIER = 1;
     private static final Set<UUID> HIDDEN = new HashSet<>();
-    /** Кому мы выключили плащ (чтобы вернуть его, если он был включён до невидимки). */
-    private static final Set<UUID> CAPE_OFF_BY_US = new HashSet<>();
 
     private StealthHide() {}
 
     static void reset() {
         HIDDEN.clear();
-        CAPE_OFF_BY_US.clear();
     }
 
     static void tick(MinecraftServer server) {
@@ -42,18 +38,10 @@ final class StealthHide {
             boolean hide = eff != null && eff.getAmplifier() >= MARK_AMPLIFIER;
             if (hide) {
                 HIDDEN.add(p.getUUID());
-                // плащ: выключаем настройку модели, если он был включён; синхронизируется всем клиентам
-                if (p.isModelPartShown(PlayerModelPart.CAPE)) {
-                    p.setModelPart(PlayerModelPart.CAPE, false);
-                    CAPE_OFF_BY_US.add(p.getUUID());
-                }
                 // отправляем каждый тик: ванильные обновления экипировки не должны показать броню на пару тиков
-                send(p, emptyEquipment());
+                send(server, p, emptyEquipment());
             } else if (HIDDEN.remove(p.getUUID())) {
-                send(p, realEquipment(p));
-                if (CAPE_OFF_BY_US.remove(p.getUUID())) {
-                    p.setModelPart(PlayerModelPart.CAPE, true);
-                }
+                send(server, p, realEquipment(p));
             }
         }
     }
@@ -74,12 +62,14 @@ final class StealthHide {
         return list;
     }
 
-    private static void send(ServerPlayer p, List<Pair<EquipmentSlot, ItemStack>> slots) {
+    private static void send(MinecraftServer server, ServerPlayer p, List<Pair<EquipmentSlot, ItemStack>> slots) {
         ClientboundSetEquipmentPacket packet = new ClientboundSetEquipmentPacket(p.getId(), slots);
         ServerLevel level = p.level();
-        // всем, кто видит игрока (метод рассылки по трекерам: проверить имя в исходниках 26.3)
-        level.getChunkSource().broadcast(p, packet);
-        // и самому игроку, чтобы в третьем лице он тоже не видел своей брони
-        p.connection.send(packet);
+        // всем игрокам в том же измерении (без зависимости от имени метода рассылки по трекерам)
+        for (ServerPlayer other : server.getPlayerList().getPlayers()) {
+            if (other.level() == level) {
+                other.connection.send(packet);
+            }
+        }
     }
 }
