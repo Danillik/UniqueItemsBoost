@@ -1,0 +1,15 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.uib.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "server": [
+    "LevelMixin",
+    "PlayerXpMixin",
+    "ExperienceOrbMixin",
+    "ThrownExperienceBottleMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
