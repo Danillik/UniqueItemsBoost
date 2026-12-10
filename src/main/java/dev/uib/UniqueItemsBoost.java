@@ -1,0 +1,24 @@
+package dev.uib;
+
+import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+/** Серверный ускоритель датапака UniqueItems. */
+public final class UniqueItemsBoost implements ModInitializer {
+    public static final String MOD_ID = "uniqueitems_boost";
+    public static final Logger LOG = LoggerFactory.getLogger(MOD_ID);
+
+    @Override
+    public void onInitialize() {
+        ServerTickEvents.END_SERVER_TICK.register(SphereIndex::tick);
+        ServerTickEvents.END_SERVER_TICK.register(ExperienceRepair::tick);
+        ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
+            SphereIndex.reset();
+            XpBoost.reset();
+        });
+        LOG.info("UniqueItems Boost загружен: индекс сфер и теги uim.* включены");
+    }
+}
