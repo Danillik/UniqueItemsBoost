@@ -15,9 +15,11 @@ public final class UniqueItemsBoost implements ModInitializer {
     public void onInitialize() {
         ServerTickEvents.END_SERVER_TICK.register(SphereIndex::tick);
         ServerTickEvents.END_SERVER_TICK.register(ExperienceRepair::tick);
+        ServerTickEvents.END_SERVER_TICK.register(StealthHide::tick);
         ServerLifecycleEvents.SERVER_STOPPED.register(server -> {
             SphereIndex.reset();
             XpBoost.reset();
+            StealthHide.reset();
         });
         LOG.info("UniqueItems Boost загружен: индекс сфер и теги uim.* включены");
     }

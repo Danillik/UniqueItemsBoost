@@ -4,60 +4,69 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.scores.ScoreHolder;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Сфера опыта: множители получаемого опыта и починка из инвентаря (сфера в руке).
+ * Сфера опыта в руке (x2 опыта, Починка в 2 раза эффективнее, стол и наковальня дешевле).
  * Датапак видит состояние по тегам uim.* (см. SphereIndex), этот класс только считает.
- *
- * Поток: орб подбирают -> ExperienceOrbMixin выставляет pickupPlayer / pickupRaw ->
- * PlayerXpMixin умножает опыт, ExperienceOrbMixin тратит опыт на починку инвентаря.
- * Пузырьки ванильной бутылки (pickupRaw) множитель не получают.
  */
-final class XpBoost {
+public final class XpBoost {
     static final String TAG_HAND = "uim.w.experience";
     static final String TAG_HOTBAR = "uim.b.experience";
     static final String OBJ_REQ = "uniqueitems.xp_req";
     static final String OBJ_MSG = "uniqueitems.xp_msg";
     static final int MSG_TICKS = 40;
+    /** Шанс, что стол зачарований или наковальня не тратят опыт вовсе (сфера в руке). Заглушка, уточнить. */
+    static final float FREE_SPEND_CHANCE = 0.2f;
+    /** Стол и наковальня тратят 70% от обычного, то есть на 30% меньше. */
+    static final double SPEND_FACTOR = 0.7;
 
-    /** Пока бутылка (ванильный пузырёк) бросает орбы, их не множим. */
-    static boolean rawSpawn;
     /** Игрок, который сейчас подбирает орб, и признак "пузырёк" для этого орба. */
-    static Player pickupPlayer;
-    static boolean pickupRaw;
+    public static Player pickupPlayer;
+    public static boolean pickupRaw;
+    /** Идёт трата опыта стола или наковальни. */
+    public static boolean spendingLevels;
 
-    /** Дробный остаток множителя по игрокам (чтобы x1.5 не терял очки). */
+    /** Дробный остаток множителя по игрокам (чтобы x2 не терял очки). */
     private static final Map<UUID, Double> REST = new HashMap<>();
 
     private XpBoost() {}
 
-    static void reset() {
+    public static void reset() {
         REST.clear();
-        rawSpawn = false;
         pickupPlayer = null;
         pickupRaw = false;
+        spendingLevels = false;
     }
 
     static boolean has(Player p, String tag) {
         return p.entityTags().contains(tag);
     }
 
-    /** Вызывается из PlayerXpMixin для каждого начисления опыта. */
-    static int boost(Player p, int amount) {
+    /**
+     * Орб создан ванильной колбой опыта (пузырьком): проверяем стек вызовов по имени класса,
+     * без прямой ссылки на класс колбы (её пакет отличается между версиями).
+     */
+    public static boolean isFromBottle() {
+        return StackWalker.getInstance().walk(s -> s.anyMatch(f -> f.getClassName().contains("ExperienceBottle")));
+    }
+
+    /** Множитель на получаемый опыт (вызывается из PlayerXpMixin). Пузырьки не умножаются. */
+    public static int boost(Player p, int amount) {
         if (amount <= 0 || pickupRaw) return amount;
         double m = 1.0;
-        if (has(p, TAG_HAND)) m *= 2.0;      // x2: сфера в любой руке
-        if (has(p, TAG_HOTBAR)) m *= 1.5;    // x1.5: сфера в хотбаре; оба бафа перемножаются
+        if (has(p, TAG_HAND)) m *= 2.0;      // x2: сфера в руке
+        if (has(p, TAG_HOTBAR)) m *= 1.5;    // x1.5: сфера в хотбаре; оба множителя перемножаются
         if (m == 1.0) return amount;
         double total = amount * m + REST.getOrDefault(p.getUUID(), 0.0);
         int give = (int) Math.floor(total);
@@ -66,34 +75,39 @@ final class XpBoost {
     }
 
     /**
-     * Вызывается из ExperienceOrb.repairPlayerItems перед ванильной починкой:
-     * сфера в руке -> опыт тратится на все предметы с Починкой в инвентаре (2 прочности за очко).
-     * Возвращает опыт, который остался после починки инвентаря.
+     * Починка со сферой в руке: как в ванили (надетая броня и предметы в руках), но 4 прочности за очко.
+     * Вызывается перед ванильной починкой. Если прочность осталась, а очки кончились, ванильная часть ничего не чинит.
+     * Возвращает опыт, который остался после починки.
      */
-    static int mendInventory(int amount) {
+    public static int mendEquipped(int amount) {
         Player p = pickupPlayer;
         if (p == null || amount <= 0 || pickupRaw || !has(p, TAG_HAND)) return amount;
-        Holder<Enchantment> mending = p.level().registryAccess()
-                .lookupOrThrow(Registries.ENCHANTMENT)
-                .getOrThrow(Enchantments.MENDING);
-        int budget = amount * 2;
-        int spentDurability = 0;
-        Inventory inv = p.getInventory();
-        for (int i = 0; i < inv.getContainerSize() && budget > 0; i++) {
-            ItemStack s = inv.getItem(i);
+        Holder<Enchantment> mending = mending(p);
+        int budget = amount * 4;
+        int spent = 0;
+        for (EquipmentSlot slot : EquipmentSlot.values()) {
+            ItemStack s = p.getItemBySlot(slot);
             if (s.isEmpty() || !s.isDamaged()) continue;
             if (EnchantmentHelper.getItemEnchantmentLevel(mending, s) <= 0) continue;
             int r = Math.min(budget, s.getDamageValue());
             s.setDamageValue(s.getDamageValue() - r);
             budget -= r;
-            spentDurability += r;
+            spent += r;
+            if (budget <= 0) break;
         }
-        return amount - (spentDurability + 1) / 2;
+        return amount - (spent + 3) / 4;
+    }
+
+    /** Стол зачарований и наковальня со сферой в руке: 30% меньше опыта, с шансом не тратить вовсе. */
+    public static int levelSpend(Player p, int amount) {
+        if (!spendingLevels || amount >= 0 || !has(p, TAG_HAND)) return amount;
+        if (p.getRandom().nextFloat() < FREE_SPEND_CHANCE) return 0;
+        return (int) Math.round(amount * SPEND_FACTOR);
     }
 
     /** Опытный ремонт: предмет во второй руке, 1 очко = 2 прочности (Shift: сколько хватит). */
     static void repairOffhand(Player p, boolean full) {
-        ItemStack off = p.getOffhandItem();
+        var off = p.getOffhandItem();
         if (off.isEmpty() || !off.isDamageableItem() || !off.isDamaged()) return;
         int points = p.totalExperience;
         if (points <= 0) {
@@ -113,7 +127,12 @@ final class XpBoost {
         var sb = server.getScoreboard();
         var obj = sb.getObjective(OBJ_MSG);
         if (obj == null) return;
-        sb.getOrCreatePlayerScore(net.minecraft.world.scores.ScoreHolder.forNameOnly(p.getScoreboardName()), obj)
-                .set(MSG_TICKS);
+        sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly(p.getScoreboardName()), obj).set(MSG_TICKS);
+    }
+
+    private static Holder<Enchantment> mending(Player p) {
+        return p.level().registryAccess()
+                .lookupOrThrow(Registries.ENCHANTMENT)
+                .getOrThrow(Enchantments.MENDING);
     }
 }
