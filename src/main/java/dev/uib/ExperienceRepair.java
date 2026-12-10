@@ -20,7 +20,7 @@ final class ExperienceRepair {
             if (info == null || info.value() == 0) continue;
             boolean full = info.value() == 2;
             sb.getOrCreatePlayerScore(ScoreHolder.forNameOnly(p.getScoreboardName()), req).set(0);
-            XpBoost.repairOffhand(p, full);
+            XpBoost.repairMain(p, full);
         }
     }
 }
