@@ -9,6 +9,7 @@
     "ExperienceOrbMixin",
     "ContainerSpendMixin",
     "EnchantingMenuMixin",
+    "LootingTridentMixin",
     "ThrownTridentMixin"
   ],
   "injectors": {
