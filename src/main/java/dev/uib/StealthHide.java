@@ -17,13 +17,13 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Сфера невидимки (только сервер): пока у игрока действует невидимость уровня II и выше (сфера выдаёт 255),
+ * Сфера невидимки (только сервер): пока у игрока действует невидимость уровня 255 (только её выдаёт сфера невидимки),
  * всем игрокам отправляются пустые слоты экипировки. Тогда броня и предметы в руках у него не рисуются.
  * Тело скрывает сама ванильная невидимость. Когда она заканчивается, отправляется настоящая экипировка.
  */
 final class StealthHide {
-    /** Уровень, с которого невидимость считается сферой (зелье даёт 0). */
-    static final int MARK_AMPLIFIER = 1;
+    /** Уровень невидимости, который даёт сфера невидимки (255). Зелье и другие уровни не скрывают предметы. */
+    static final int MARK_AMPLIFIER = 255;
     private static final Set<UUID> HIDDEN = new HashSet<>();
 
     private StealthHide() {}
@@ -35,7 +35,7 @@ final class StealthHide {
     static void tick(MinecraftServer server) {
         for (ServerPlayer p : server.getPlayerList().getPlayers()) {
             MobEffectInstance eff = p.getEffect(MobEffects.INVISIBILITY);
-            boolean hide = eff != null && eff.getAmplifier() >= MARK_AMPLIFIER;
+            boolean hide = eff != null && eff.getAmplifier() == MARK_AMPLIFIER;
             if (hide) {
                 HIDDEN.add(p.getUUID());
                 // отправляем каждый тик: ванильные обновления экипировки не должны показать броню на пару тиков
