@@ -8,7 +8,8 @@
     "PlayerXpMixin",
     "ExperienceOrbMixin",
     "ContainerSpendMixin",
-    "EnchantingMenuMixin"
+    "EnchantingMenuMixin",
+    "ThrownTridentMixin"
   ],
   "injectors": {
     "defaultRequire": 1
