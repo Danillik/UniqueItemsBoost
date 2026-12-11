@@ -3,8 +3,6 @@ package dev.uib.mixin;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.projectile.arrow.ThrownTrident;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
@@ -16,28 +14,23 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Воспламенение на брошенном трезубце (сервер): цель, в которую попал трезубец с Воспламенением,
- * загорается на 5 секунд, как стрела с Воспламенением I. Эндермены не загораются, как в ванили.
+ * Воспламенение на брошенном трезубце (сервер), как у стрел в ванили: если трезубец с Воспламенением
+ * попал в сущность, она загорается на 5 секунд до нанесения урона (igniteForSeconds(5.0F)).
+ * Срабатывает на любой сущности, в которую попал трезубец.
  */
 @Mixin(ThrownTrident.class)
 abstract class ThrownTridentMixin {
-    private static final int FIRE_TICKS = 100;
-
-    @Inject(method = "onHitEntity", at = @At("TAIL"))
+    @Inject(method = "onHitEntity", at = @At("HEAD"))
     private void uib$ignite(EntityHitResult hit, CallbackInfo ci) {
         ThrownTrident self = (ThrownTrident) (Object) this;
         if (!(self.level() instanceof ServerLevel level)) {
-            return;
-        }
-        Entity target = hit.getEntity();
-        if (target.getType() == EntityTypes.ENDERMAN) {
             return;
         }
         Holder<Enchantment> flame = level.registryAccess()
                 .lookupOrThrow(Registries.ENCHANTMENT)
                 .getOrThrow(Enchantments.FLAME);
         if (EnchantmentHelper.getItemEnchantmentLevel(flame, self.getWeaponItem()) > 0) {
-            target.setRemainingFireTicks(FIRE_TICKS);
+            hit.getEntity().igniteForSeconds(5.0F);
         }
     }
 }
